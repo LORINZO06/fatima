@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لعبة مصعد الذكريات</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #111;
+            color: #fff;
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+        #game-container {
+            width: 100%;
+            max-width: 600px;
+            height: 540px;
+            background: #222;
+            border: 2px solid #00ffcc;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            box-shadow: 0 0 20px rgba(0, 255, 204, 0.5);
+            text-align: center;
+        }
+        .scene {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex-grow: 1;
+        }
+        h2 {
+            color: #00ffcc;
+            margin-bottom: 15px;
+            font-size: 20px;
+        }
+        p.typed-text {
+            font-size: 15px;
+            line-height: 1.6;
+            margin: 10px 0;
+            min-height: 48px;
+            white-space: pre-wrap;
+        }
+        button {
+            background-color: #00ffcc;
+            color: #111;
+            border: none;
+            padding: 10px 20px;
+            margin: 8px;
+            font-size: 15px;
+            font-weight: bold;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        button:hover {
+            background-color: #fff;
+            box-shadow: 0 0 10px #fff;
+        }
+        .letter-btn {
+            background-color: #333;
+            color: #00ffcc;
+            border: 1px solid #00ffcc;
+            padding: 8px 12px;
+            margin: 4px;
+            font-size: 15px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .letter-btn:hover {
+            background-color: #00ffcc;
+            color: #111;
+        }
+        #word-display {
+            font-size: 22px;
+            letter-spacing: 5px;
+            margin: 10px 0;
+            color: #ff00ff;
+            min-height: 30px;
+            border-bottom: 2px dashed #00ffcc;
+            display: inline-block;
+            padding: 0 10px;
+        }
+        .error-msg {
+            color: #ff4444;
+            font-size: 14px;
+            margin-top: 5px;
+            min-height: 20px;
+        }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <!-- عناصر الصوت -->
+    <audio id="sound-click" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_c8c8a73467.mp3?filename=ui-click-43196.mp3" preload="auto"></audio>
+    <audio id="sound-rain" src="https://cdn.pixabay.com/download/audio/2021/08/09/audio_2d098fbc14.mp3?filename=heavy-rain-nature-sounds-8176.mp3" loop preload="auto"></audio>
+    <audio id="sound-indoor" src="https://cdn.pixabay.com/download/audio/2022/05/27/audio_1808fbf756.mp3?filename=gentle-lofi-chill-112675.mp3" loop preload="auto"></audio>
+    <audio id="sound-thunder" src="https://cdn.pixabay.com/download/audio/2021/06/08/audio_92697bba5b.mp3?filename=thunder-and-rain-19544.mp3" loop preload="auto"></audio>
+    
+    <!-- صوت الكيبورد -->
+    <audio id="key-sound" src="https://github.com/LORINZO06/ff/raw/refs/heads/main/dragon-studio-keyboard-typing-sound-effect-335503.mp3" preload="auto"></audio>
+
+    <div id="game-container">
+        <!-- المرحلة الأولى: الشارع -->
+        <div id="scene-street" class="scene">
+            <h2>الشارع الرئيسي</h2>
+            <p class="typed-text" data-text="أنت تسير في الشارع والجو ممطر بكثرة، والماء يبدأ يتسرب ويغمر المكان."></p>
+            <div class="scene-buttons hidden">
+                <button onclick="playClickAndDo(() => streetChoice(1))">أكمل طريقك</button>
+                <button onclick="playClickAndDo(() => streetChoice(2))">الدخول إلى العمارة</button>
+            </div>
+        </div>
+
+        <!-- نتيجة تجاهل العمارة -->
+        <div id="scene-rain-consequence" class="scene hidden">
+            <h2>الشارع</h2>
+            <p class="typed-text" data-text="تجاهلت العمارة وأكملت الطريق لتزداد الأمطار غزارة وأنت مضطر للعودة!"></p>
+            <div class="scene-buttons hidden">
+                <button onclick="playClickAndDo(() => goToScene('scene-elevator-sensor'))">العودة إلى العمارة والمصعد</button>
+            </div>
+        </div>
+
+        <!-- المصعد -->
+        <div id="scene-elevator-sensor" class="scene hidden">
+            <h2>المصعد</h2>
+            <p class="typed-text" data-text="بدأ الماء يدخل إلى العمارة وأنت مضطر لصعود المصعد. أنت أمام مصعد والباب مغلق، هل ترغب في الصعود؟"></p>
+            <div class="scene-buttons hidden">
+                <button onclick="playClickAndDo(startFloor1)">نعم، دخول المصعد</button>
+                <button onclick="playClickAndDo(waterRiseAction)">لا</button>
+            </div>
+        </div>
+
+        <!-- نتيجة الرجوع الخاطئة -->
+        <div id="scene-water-rise" class="scene hidden">
+            <h2>غرق المكان</h2>
+            <p class="typed-text" data-text="رفضت الصعود، فارتفع منسوب الماء وغرق المكان بكامله!"></p>
+            <div class="scene-buttons hidden">
+                <button onclick="playClickAndDo(() => goToScene('scene-street'))">إعادة المحاولة</button>
+            </div>
+        </div>
+
+        <!-- الطابق الأول -->
+        <div id="scene-floor-1" class="scene hidden">
+            <h2>مصعد الذكريات - الطابق الأول</h2>
+            <p class="typed-text" data-text="ما هي أجمل سنة عند أيوب؟"></p>
+            <div id="floor1-buttons" class="scene-buttons hidden"></div>
+            <div id="floor1-error" class="error-msg"></div>
+        </div>
+
+        <!-- الطابق الثاني -->
+        <div id="scene-floor-2" class="scene hidden">
+            <h2>مصعد الذكريات - الطابق الثاني</h2>
+            <p class="typed-text" data-text="من هو الشخص الأقرب إلى قلب أيوب؟"></p>
+            <div id="floor2-buttons" class="scene-buttons hidden"></div>
+            <div id="floor2-error" class="error-msg"></div>
+        </div>
+
+        <!-- الطابق الثالث -->
+        <div id="scene-floor-3" class="scene hidden">
+            <h2>مصعد الذكريات - الطابق الثالث</h2>
+            <p class="typed-text" data-text="ما هو اسم القميص المفضل عند أيوب؟"></p>
+            <div id="word-display"></div>
+            <div id="letters-container" style="margin: 5px 0;"></div>
+            <div id="floor3-error" class="error-msg"></div>
+            <div id="floor3-buttons" class="scene-buttons hidden" style="margin-top: 5px;">
+                <button onclick="playClickAndDo(deleteLastLetter)" style="background-color: #ffaa00;">مسح حرف</button>
+                <button onclick="playClickAndDo(resetWord)" style="background-color: #ff4444; color: #fff;">إعادة ضبط</button>
+                <button onclick="playClickAndDo(checkShirtWord)">تأكيد الكلمة</button>
+            </div>
+        </div>
+
+        <!-- الطابق الرابع (السطح) -->
+        <div id="scene-roof-1" class="scene hidden">
+            <h2>السطح</h2>
+            <p class="typed-text" data-text="لقد صعدت إلى السطح وأخيراً نجوت من هذه الكارثة، ورصدت أحداً هناك."></p>
+            <div class="scene-buttons hidden">
+                <button onclick="playClickAndDo(() => goToScene('scene-roof-soup'))">الاقتراب منه</button>
+                <button onclick="playClickAndDo(roofStayChoice)">البقاء مكانك</button>
+            </div>
+        </div>
+
+        <!-- سيناريو الاقتراب ووجدته يشرب -->
+        <div id="scene-roof-soup" class="scene hidden">
+            <h2>السطح</h2>
+            <p class="typed-text" data-text="اقتربت منه فوجدته يشرب وعرض علي الشوربة معه. ماذا ستفعل؟"></p>
+            <div class="scene-buttons hidden">
+                <button onclick="playClickAndDo(() => roofSoupChoice('accept'))">أوافق على الشرب معه</button>
+                <button onclick="playClickAndDo(() => roofSoupChoice('refuse'))">أرفض ذلك</button>
+            </div>
+        </div>
+
+        <!-- نتيجة القبول (الخداع) -->
+        <div id="scene-roof-accept" class="scene hidden">
+            <h2>خيانة الغدر</h2>
+            <p class="typed-text" data-text="لقد وافقت، فإذا به يخدرني ويحاول الاعتداء علي!"></p>
+            <div class="scene-buttons hidden">
+                <button onclick="playClickAndDo(() => goToScene('scene-street'))">إعادة المحاولة</button>
+            </div>
+        </div>
+
+        <!-- تفرع الرفض والمواجهة -->
+        <div id="scene-roof-refuse" class="scene hidden">
+            <h2>لحظة المواجهة</h2>
+            <p class="typed-text" data-text="عندما رفضت، غضب وحاول غرس سكين في، لكنني تفاديته وضربت رأسه! هل أتفقده أم أتركه؟"></p>
+            <div class="scene-buttons hidden">
+                <button onclick="playClickAndDo(() => roofCheckChoice('inspect'))">أتفحصه</button>
+                <button onclick="playClickAndDo(() => roofCheckChoice('leave'))">أتركه يموت وأستمع لطائرة الإنقاذ</button>
+            </div>
+        </div>
+
+        <!-- تفرع تفحص الغادر -->
+        <div id="scene-roof-inspect" class="scene hidden">
+            <h2>فخ الغدر الأخير</h2>
+            <p class="typed-text" data-text="تفقدته فإذا به لا يزال حياً ويتظاهر بالإغماء، وغرز سكينه في! لقد خسرت."></p>
+            <div class="scene-buttons hidden">
+                <button onclick="playClickAndDo(() => goToScene('scene-street'))">إعادة اللعبة</button>
+            </div>
+        </div>
+
+        <!-- النهاية السعيدة (النجاة النهائية) -->
+        <div id="scene-victory" class="scene hidden">
+            <h2>النهاية السعيدة</h2>
+            <p class="typed-text" data-text="تركته يموت وسمعت طائرة الإنقاذ قادمة، ذهبت معهم وأخيراً انتهيت من هذا الكابوس ونجوت!"></p>
+            <br>
+            <p style="font-size: 18px; color: #ff00ff; font-weight: bold;">
+                شكراً على تجربتكم لعبتي معكم، المصمم LORINZO
+            </p>
+            <div class="scene-buttons hidden">
+                <button onclick="playClickAndDo(() => goToScene('scene-street'))">لعب من جديد</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentTypedWord = "";
+        let typingTimeout = null;
+
+        // ضبط مستوى الصوت
+        document.getElementById('key-sound').volume = 0.2;
+        document.getElementById('sound-click').volume = 0.3;
+
+        function playClickSound() {
+            const clickAudio = document.getElementById('sound-click');
+            clickAudio.currentTime = 0;
+            clickAudio.play().catch(e => {});
+        }
+
+        function playClickAndDo(callback) {
+            playClickSound();
+            callback();
+        }
+
+        function updateBackgroundAudio(sceneId) {
+            const rain = document.getElementById('sound-rain');
+            const indoor = document.getElementById('sound-indoor');
+            const thunder = document.getElementById('sound-thunder');
+
+            rain.pause();
+            indoor.pause();
+            thunder.pause();
+
+            if (sceneId === 'scene-street' || sceneId === 'scene-rain-consequence' || sceneId === 'scene-water-rise') {
+                rain.play().catch(e => {});
+            } else if (sceneId.includes('floor') || sceneId === 'scene-elevator-sensor') {
+                indoor.play().catch(e => {});
+            } else if (sceneId.includes('roof')) {
+                thunder.play().catch(e => {});
+            }
+        }
+
+        function typeWriterEffect(element, callback) {
+            const text = element.getAttribute('data-text');
+            element.innerText = "";
+            let i = 0;
+
+            if (typingTimeout) clearTimeout(typingTimeout);
+
+            const keySound = document.getElementById('key-sound');
+            keySound.pause();
+            keySound.currentTime = 0;
+            keySound.play().catch(e => {});
+
+            function type() {
+                if (i < text.length) {
+                    element.innerText += text.charAt(i);
+                    i++;
+                    typingTimeout = setTimeout(type, 40);
+                } else {
+                    keySound.pause();
+                    keySound.currentTime = 0;
+                    if (callback) callback();
+                }
+            }
+            type();
+        }
+
+        function goToScene(sceneId) {
+            if (typingTimeout) clearTimeout(typingTimeout);
+
+            const keySound = document.getElementById('key-sound');
+            keySound.pause();
+            keySound.currentTime = 0;
+
+            const scenes = document.querySelectorAll('.scene');
+            scenes.forEach(scene => {
+                scene.classList.add('hidden');
+                const btnContainer = scene.querySelector('.scene-buttons');
+                // لا نخفي أزرار الطابق الثالث هنا بشكل عام إذا تم التعامل معها يدوياً، ولكن نتأكد من إظهار الحاويات بشكل صحيح
+                if (scene.id !== 'scene-floor-3' && btnContainer) {
+                    btnContainer.classList.add('hidden');
+                }
+            });
+
+            const activeScene = document.getElementById(sceneId);
+            activeScene.classList.remove('hidden');
+            
+            updateBackgroundAudio(sceneId);
+
+            const paragraph = activeScene.querySelector('.typed-text');
+            const btnContainer = activeScene.querySelector('.scene-buttons');
+
+            if (paragraph) {
+                typeWriterEffect(paragraph, () => {
+                    if (btnContainer) btnContainer.classList.remove('hidden');
+                });
+            } else if (btnContainer) {
+                btnContainer.classList.remove('hidden');
+            }
+
+            if (sceneId === 'scene-floor-3') {
+                setupScrambledLetters();
+            }
+        }
+
+        function streetChoice(choice) {
+            if (choice === 1) {
+                goToScene('scene-rain-consequence');
+            } else if (choice === 2) {
+                goToScene('scene-elevator-sensor');
+            }
+        }
+
+        function waterRiseAction() {
+            goToScene('scene-water-rise');
+        }
+
+        function shuffle(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex !== 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        function setupScrambledLetters() {
+            resetWord();
+            const letters = ['A', 'N', 'O', 'C', 'H', 'A', 'E', 'R', 'T', 'S', 'L', 'M', 'I', 'P', 'U'];
+            shuffle(letters);
+
+            const container = document.getElementById('letters-container');
+            container.innerHTML = "";
+            letters.forEach(letter => {
+                const btn = document.createElement('button');
+                btn.className = 'letter-btn';
+                btn.innerText = letter;
+                btn.onclick = () => {
+                    playClickSound();
+                    addLetter(letter);
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function startFloor1() {
+            resetWord();
+            goToScene('scene-floor-1');
+            document.getElementById('floor1-error').innerText = "";
+            
+            const yearsSets = [
+                [2026, 2024, 2025],
+                [2006, 2016, 2024],
+                [2018, 2024, 2020],
+                [2024, 2012, 2019],
+                [2021, 2024, 2015]
+            ];
+            const randomSet = yearsSets[Math.floor(Math.random() * yearsSets.length)];
+            shuffle(randomSet);
+
+            const container = document.getElementById('floor1-buttons');
+            container.innerHTML = "";
+            randomSet.forEach(year => {
+                const btn = document.createElement('button');
+                btn.innerText = year;
+                btn.onclick = () => playClickAndDo(() => checkFloor1(year));
+                container.appendChild(btn);
+            });
+        }
+
+        function checkFloor1(answer) {
+            if (answer === 2024) {
+                startFloor2();
+            } else {
+                document.getElementById('floor1-error').innerText = "خطأ! حاول مجدداً.";
+                setTimeout(startFloor1, 1000);
+            }
+        }
+
+        function startFloor2() {
+            goToScene('scene-floor-2');
+            document.getElementById('floor2-error').innerText = "";
+
+            const otherNamesSets = [
+                ['بدر', 'سعد'],
+                ['يوسف', 'حمزة'],
+                ['أيوب', 'مروان'],
+                ['عمر', 'علي'],
+                ['خالد', 'سامي']
+            ];
+            const chosenOthers = otherNamesSets[Math.floor(Math.random() * otherNamesSets.length)];
+            let options = ['فاطمة', chosenOthers[0], chosenOthers[1]];
+            shuffle(options);
+
+            const container = document.getElementById('floor2-buttons');
+            container.innerHTML = "";
+            options.forEach(name => {
+                const btn = document.createElement('button');
+                btn.innerText = name;
+                btn.onclick = () => playClickAndDo(() => checkFloor2(name));
+                container.appendChild(btn);
+            });
+        }
+
+        function checkFloor2(answer) {
+            if (answer === 'فاطمة') {
+                goToScene('scene-floor-3');
+            } else {
+                document.getElementById('floor2-error').innerText = "خطأ! حاول مجدداً.";
+                setTimeout(startFloor2, 1000);
+            }
+        }
+
+        function addLetter(letter) {
+            currentTypedWord += letter;
+            document.getElementById('word-display').innerText = currentTypedWord;
+        }
+
+        function deleteLastLetter() {
+            currentTypedWord = currentTypedWord.slice(0, -1);
+            document.getElementById('word-display').innerText = currentTypedWord;
+            document.getElementById('floor3-error').innerText = "";
+        }
+
+        function resetWord() {
+            currentTypedWord = "";
+            document.getElementById('word-display').innerText = "";
+            document.getElementById('floor3-error').innerText = "";
+        }
+
+        function checkShirtWord() {
+            if (currentTypedWord === 'ANOCHA') {
+                goToScene('scene-roof-1');
+            } else {
+                document.getElementById('floor3-error').innerText = "كلمة خاطئة! حاول مرة أخرى.";
+                setTimeout(resetWord, 1200);
+            }
+        }
+
+        function roofStayChoice() {
+            goToScene('scene-roof-soup');
+        }
+
+        function roofSoupChoice(action) {
+            if (action === 'accept') {
+                goToScene('scene-roof-accept');
+            } else {
+                goToScene('scene-roof-refuse');
+            }
+        }
+
+        function roofCheckChoice(action) {
+            if (action === 'inspect') {
+                goToScene('scene-roof-inspect');
+            } else {
+                goToScene('scene-victory');
+            }
+        }
+
+        window.onload = function() {
+            goToScene('scene-street');
+        };
+    </script>
+
+</body>
+</html>
